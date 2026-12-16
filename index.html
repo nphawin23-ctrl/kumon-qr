@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QR Check-in/out</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="card top">
+    <div>
+      <h1 data-branch-name>Kumon</h1>
+      <div class="muted"><span data-branch-sub></span> · สแกน QR เข้า–ออก | เลข / อังกฤษ / ไทย</div>
+    </div>
+    <nav class="no-print">
+      <a href="board.html" target="_blank">บอร์ด</a>
+      <a href="admin.html">ผู้ดูแล</a>
+      <a href="#" id="logout">ออกจากระบบ</a>
+    </nav>
+  </div>
+
+  <div class="card">
+    <div id="reader"></div>
+    <div class="row" style="justify-content:center;margin-top:10px">
+      <button id="btnStart" class="primary">เริ่มสแกน</button>
+      <button id="btnStop" disabled>หยุดสแกน</button>
+      <button id="btnSwitch" disabled>สลับกล้อง</button>
+    </div>
+    <div id="hint" class="muted" style="text-align:center;margin-top:6px">
+      ไม่ได้ยินเสียง? แตะหน้าจอหนึ่งครั้งเพื่ออนุญาตเสียง
+    </div>
+  </div>
+
+  <div id="result" class="card result">พร้อมสแกน</div>
+
+  <div class="grid2">
+    <div class="card"><h3><span>กำลังเรียน: <span data-room-title="math"></span></span>
+      <span class="count" id="count-math">0 คน</span></h3><div class="list" id="list-math"></div></div>
+    <div class="card"><h3><span>กำลังเรียน: <span data-room-title="lang"></span></span>
+      <span class="count" id="count-lang">0 คน</span></h3><div class="list" id="list-lang"></div></div>
+  </div>
+</div>
+
+<script src="vendor/supabase.js"></script>
+<script src="vendor/html5-qrcode.min.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+(async function () {
+  const { db, CFG, $, esc } = KQR;
+  document.querySelectorAll('[data-room-title]').forEach((el) => (el.textContent = CFG.ROOMS[el.dataset.roomTitle]));
+  $('#logout').onclick = (e) => { e.preventDefault(); KQR.logout(); };
+
+  const branch = await KQR.init();
+  const DEVICE = KQR.deviceId();
+
+  // ---------- เสียง ----------
+  let audio;
+  function beep(kind) {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const tones = { in: [880, 0.12], out: [660, 0.12], err: [220, 0.35] }[kind];
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = tones[0]; o.type = 'sine';
+      g.gain.value = 0.25;
+      o.connect(g); g.connect(audio.destination);
+      o.start(); o.stop(audio.currentTime + tones[1]);
+      if (kind === 'in') { // เสียงสองจังหวะสำหรับเช็กอิน
+        const o2 = audio.createOscillator(); o2.frequency.value = 1175; o2.connect(g);
+        o2.start(audio.currentTime + 0.14); o2.stop(audio.currentTime + 0.26);
+      }
+    } catch (_) {}
+  }
+  document.addEventListener('click', () => {
+    if (!audio) { audio = new (window.AudioContext || window.webkitAudioContext)(); }
+    audio.resume && audio.resume();
+    $('#hint').hidden = true;
+  }, { once: true });
+
+  // ---------- แสดงผล ----------
+  function showResult(r) {
+    const box = $('#result');
+    const who = r.student_code ? `${esc(r.nick_name || '')} ${esc(r.full_name || '')} (${esc(r.student_code)})` : '';
+    if (r.ok) {
+      const kind = r.direction === 'IN' ? 'in' : 'out';
+      box.className = 'card result ' + kind;
+      box.innerHTML = `${r.direction === 'IN' ? '✅ เช็กอิน' : '👋 เช็กเอาต์'} ${esc(r.subject)} · ${esc(r.time || '')}
+        <div class="sub">${who}${r.duration_min != null ? ` · ${r.duration_min} นาที` : ''}${r.over_limit ? ' · ⚠️ เกินเวลา' : ''}</div>`;
+      beep(kind);
+    } else {
+      box.className = 'card result err';
+      box.innerHTML = `❌ ${esc(r.message)}<div class="sub">${who}</div>`;
+      beep('err');
+    }
+  }
+
+  // ---------- สแกน ----------
+  let busy = false, lastText = '', lastAt = 0;
+  async function onScan(text) {
+    const now = Date.now();
+    if (busy || (text === lastText && now - lastAt < 3000)) return;  // กล้องอ่านซ้ำภาพเดิม
+    busy = true; lastText = text; lastAt = now;
+    try {
+      const { data, error } = await db.rpc('scan', { p_payload: text, p_device: DEVICE, p_branch: branch.id });
+      if (error) throw error;
+      showResult(data);
+      if (data.ok) board.refresh();
+    } catch (err) {
+      showResult({ ok: false, message: 'เชื่อมต่อไม่ได้: ' + (err.message || err) });
+    } finally {
+      busy = false;
+    }
+  }
+
+  // ---------- กล้อง ----------
+  let qr = null, cams = [], camIndex = 0;
+  const CAM_KEY = 'kqr.cameraId';
+  const scanCfg = { fps: 10, qrbox: { width: 250, height: 250 } };
+
+  function pickDefaultCamera() {
+    const saved = localStorage.getItem(CAM_KEY);
+    const i = cams.findIndex((c) => c.id === saved);
+    if (i >= 0) return i;
+    const back = cams.findIndex((c) => /back|rear|environment|หลัง/i.test(c.label));
+    return back >= 0 ? back : cams.length - 1;
+  }
+
+  async function startScan() {
+    $('#btnStart').disabled = true;
+    try {
+      qr = qr || new Html5Qrcode('reader');
+      try { cams = await Html5Qrcode.getCameras(); } catch (_) { cams = []; }
+      if (cams.length) {
+        camIndex = pickDefaultCamera();
+        try {
+          await qr.start({ deviceId: { exact: cams[camIndex].id } }, scanCfg, onScan, () => {});
+        } catch (_) {
+          await qr.start({ facingMode: 'environment' }, scanCfg, onScan, () => {});
+        }
+      } else {
+        await qr.start({ facingMode: 'environment' }, scanCfg, onScan, () => {});
+      }
+      $('#btnStop').disabled = false;
+      $('#btnSwitch').disabled = cams.length < 2;
+    } catch (err) {
+      $('#btnStart').disabled = false;
+      showResult({ ok: false, message: 'เปิดกล้องไม่ได้: ' + (err.message || err) + ' (ตรวจสิทธิ์กล้องของเบราว์เซอร์)' });
+    }
+  }
+
+  async function stopScan() {
+    if (qr && qr.isScanning) await qr.stop();
+    $('#btnStart').disabled = false;
+    $('#btnStop').disabled = true;
+    $('#btnSwitch').disabled = true;
+  }
+
+  async function switchCamera() {
+    if (!qr || cams.length < 2) return;
+    await qr.stop();
+    camIndex = (camIndex + 1) % cams.length;
+    localStorage.setItem(CAM_KEY, cams[camIndex].id);
+    await qr.start({ deviceId: { exact: cams[camIndex].id } }, scanCfg, onScan, () => {});
+  }
+
+  $('#btnStart').onclick = startScan;
+  $('#btnStop').onclick = stopScan;
+  $('#btnSwitch').onclick = switchCamera;
+
+  // ---------- บอร์ด + ปุ่มเช็กเอาต์ ----------
+  function renderRoom(room, list) {
+    $('#count-' + room).textContent = list.length + ' คน';
+    $('#list-' + room).innerHTML = list.length ? list.map((r) => {
+      const m = KQR.minutesSince(r.since);
+      const over = m >= r.over_limit_minutes;
+      return `<div class="item ${over ? 'over' : ''}">
+        <div class="name">${esc(r.nick_name)} <small>${esc(r.full_name)} · ${esc(r.student_code)}</small>
+          <span class="tag">${esc(r.subject)}</span></div>
+        <div class="mins">${m} นาที${over ? ' ⚠️' : ''}</div>
+        <button class="danger" data-out="${esc(r.student_id)}" data-name="${esc(r.nick_name || r.full_name)}">เช็กเอาต์</button>
+      </div>`;
+    }).join('') : '<div class="empty">ไม่มีนักเรียน</div>';
+  }
+
+  const board = KQR.watchPresence({
+    branchId: branch.id,
+    render(rows) {
+      const rooms = KQR.splitRooms(rows);
+      Object.keys(rooms).forEach((room) => renderRoom(room, rooms[room]));
+    },
+    onError(err) { console.error(err); },
+  });
+
+  document.addEventListener('click', async (e) => {
+    const id = e.target.dataset && e.target.dataset.out;
+    if (!id) return;
+    if (!confirm('เช็กเอาต์ ' + e.target.dataset.name + ' ?')) return;
+    e.target.disabled = true;
+    const { data, error } = await db.rpc('manual_checkout', { p_student_id: id, p_device: DEVICE });
+    showResult(error ? { ok: false, message: error.message } : data);
+    board.refresh();
+  });
+})();
+</script>
+</body>
+</html>

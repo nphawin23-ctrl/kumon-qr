@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>สถานะนักเรียน (แสดงผลอย่างเดียว)</title>
+<link rel="stylesheet" href="style.css">
+<style>.wrap{max-width:none}</style>
+</head>
+<body class="board">
+<div class="wrap">
+  <div class="card top">
+    <div>
+      <h1 data-branch-name>Kumon</h1>
+      <div class="muted"><span data-branch-sub></span> · สถานะนักเรียน (แสดงผลอย่างเดียว) · อัปเดตทันทีเมื่อมีการสแกน</div>
+    </div>
+    <div class="clock" id="clock"></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h3><span data-room-title="math"></span><span class="count" id="count-math">0 คน</span></h3>
+      <div class="list" id="list-math"></div></div>
+    <div class="card"><h3><span data-room-title="lang"></span><span class="count" id="count-lang">0 คน</span></h3>
+      <div class="list" id="list-lang"></div></div>
+  </div>
+  <div class="muted" id="status"></div>
+</div>
+
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+(async function () {
+  const { CFG, $, esc } = KQR;
+  document.querySelectorAll('[data-room-title]').forEach((el) => (el.textContent = CFG.ROOMS[el.dataset.roomTitle]));
+  const tick = () => ($('#clock').textContent =
+    new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Bangkok' }));
+  tick(); setInterval(tick, 1000);
+
+  const branch = await KQR.init();
+
+  KQR.watchPresence({
+    branchId: branch.id,
+    render(rows) {
+      const rooms = KQR.splitRooms(rows);
+      Object.keys(rooms).forEach((room) => {
+        const list = rooms[room];
+        $('#count-' + room).textContent = list.length + ' คน';
+        $('#list-' + room).innerHTML = list.length ? list.map((r) => {
+          const m = KQR.minutesSince(r.since);
+          const over = m >= r.over_limit_minutes;
+          return `<div class="item ${over ? 'over' : ''}">
+            <div class="name">${esc(r.nick_name || r.full_name)} <span class="tag">${esc(r.subject)}</span></div>
+            <div class="mins">${m} นาที${over ? ' ⚠️' : ''}</div></div>`;
+        }).join('') : '<div class="empty">ไม่มีนักเรียน</div>';
+      });
+      $('#status').textContent = 'อัปเดตล่าสุด ' + new Date().toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok' });
+    },
+    onError(err) { $('#status').textContent = 'เชื่อมต่อไม่ได้: ' + err.message; },
+  });
+})();
+</script>
+</body>
+</html>

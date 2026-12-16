@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ผู้ดูแลระบบ · QR Check-in/out</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="card top no-print">
+    <div>
+      <h1>ผู้ดูแลระบบ</h1>
+      <div class="muted" data-branch-sub></div>
+    </div>
+    <nav><a href="index.html">หน้าสแกน</a><a href="board.html" target="_blank">บอร์ด</a><a href="#" id="logout">ออกจากระบบ</a></nav>
+  </div>
+
+  <div class="tabs no-print">
+    <button data-tab="students" class="active">นักเรียน</button>
+    <button data-tab="import">นำเข้า CSV</button>
+    <button data-tab="badges">พิมพ์บัตร QR</button>
+    <button data-tab="history">ประวัติ / Export</button>
+    <button data-tab="settings">ตั้งค่ากฎเวลา</button>
+  </div>
+
+  <!-- นักเรียน -->
+  <section data-panel="students">
+    <div class="card no-print">
+      <h2>เพิ่ม / แก้ไขนักเรียน</h2>
+      <form id="stuForm" class="row">
+        <input type="hidden" name="id">
+        <input name="student_code" placeholder="รหัสนักเรียน" required style="max-width:150px">
+        <input name="nick_name" placeholder="ชื่อเล่น" style="max-width:150px">
+        <input name="full_name" placeholder="ชื่อ–นามสกุล" style="flex:1;min-width:200px">
+        <select name="status" style="max-width:130px"><option>Active</option><option>Inactive</option></select>
+        <button class="primary" type="submit">บันทึก</button>
+        <button type="reset">ล้าง</button>
+      </form>
+      <div class="msg" id="stuMsg"></div>
+    </div>
+    <div class="card">
+      <div class="row" style="margin-bottom:8px">
+        <input id="stuSearch" placeholder="ค้นหา รหัส / ชื่อ" style="max-width:300px">
+        <label class="row" style="margin:0"><input type="checkbox" id="stuShowInactive" style="width:auto"> แสดง Inactive</label>
+        <span class="muted" id="stuCount"></span>
+      </div>
+      <div style="max-height:65vh;overflow:auto"><table id="stuTable"></table></div>
+    </div>
+  </section>
+
+  <!-- นำเข้า -->
+  <section data-panel="import" hidden>
+    <div class="card">
+      <h2>นำเข้านักเรียนจาก CSV</h2>
+      <p class="muted">หัวคอลัมน์ที่รองรับ: <code>student_id</code> (หรือ <code>student_code</code>), <code>nick_name</code>,
+        <code>full_name</code>, <code>status</code>. ถ้ารหัสซ้ำกับที่มีอยู่ จะอัปเดตข้อมูลแทน
+        (ใน Google Sheets ไปที่ ไฟล์ &gt; ดาวน์โหลด &gt; CSV)</p>
+      <input type="file" id="csvFile" accept=".csv,text/csv">
+      <textarea id="csvText" rows="8" placeholder="หรือวางข้อความ CSV ที่นี่" style="margin-top:8px"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button id="csvPreview">ตรวจสอบ</button>
+        <button id="csvImport" class="primary" disabled>นำเข้า</button>
+        <span class="msg" id="csvMsg"></span>
+      </div>
+      <div style="max-height:40vh;overflow:auto;margin-top:8px"><table id="csvTable"></table></div>
+    </div>
+  </section>
+
+  <!-- บัตร QR -->
+  <section data-panel="badges" hidden>
+    <div class="card no-print">
+      <h2>พิมพ์บัตร QR (9×9 ซม. · 3 วิชาต่อใบ)</h2>
+      <div class="row">
+        <input id="badgeFilter" placeholder="รหัสคั่นด้วยจุลภาค เช่น 24056, 26050 (ว่าง = ทุกคนที่ Active)" style="flex:1">
+        <button id="badgeMake" class="primary">สร้างบัตร</button>
+        <button id="badgePrint">พิมพ์</button>
+      </div>
+      <p class="muted">QR ถูกสร้างในเครื่องนี้เอง ไม่ต้องพึ่งเว็บภายนอก · รูปแบบข้อมูลใน QR: <code>รหัส#MATH</code>, <code>รหัส#EFL</code>, <code>รหัส#TRP</code> (ใช้บัตรเดิมต่อได้)</p>
+    </div>
+    <div class="card print-plain"><div class="badges" id="badgeArea"></div></div>
+  </section>
+
+  <!-- ประวัติ -->
+  <section data-panel="history" hidden>
+    <div class="card">
+      <h2>ประวัติการเข้า–ออก</h2>
+      <div class="row">
+        <label class="row" style="margin:0">จาก <input type="date" id="hFrom" style="width:auto"></label>
+        <label class="row" style="margin:0">ถึง <input type="date" id="hTo" style="width:auto"></label>
+        <input id="hCode" placeholder="รหัสนักเรียน (ไม่บังคับ)" style="max-width:200px">
+        <button id="hLoad" class="primary">แสดง</button>
+        <button id="hCsv" disabled>Export CSV (Excel)</button>
+        <span class="muted" id="hCount"></span>
+      </div>
+      <div style="max-height:60vh;overflow:auto;margin-top:8px"><table id="hTable"></table></div>
+    </div>
+  </section>
+
+  <!-- ตั้งค่า -->
+  <section data-panel="settings" hidden>
+    <div class="card">
+      <h2>กฎเวลา (เฉพาะสาขานี้)</h2>
+      <form id="setForm" style="max-width:420px">
+        <label>กันสแกนถี่ (วินาที)<input type="number" min="0" name="min_seconds_between_scans"></label>
+        <label>ต้องเรียนอย่างน้อยกี่นาทีก่อนเช็กเอาต์ด้วย QR<input type="number" min="0" name="min_minutes_before_out"></label>
+        <label>หลังเช็กเอาต์ด้วย QR ต้องรอกี่นาทีก่อนกลับเข้าวิชาเดิม<input type="number" min="0" name="min_minutes_reentry"></label>
+        <label>แจ้งเตือนเรียนเกินเวลาเมื่อครบ (นาที)<input type="number" min="1" name="over_limit_minutes"></label>
+        <button class="primary" type="submit">บันทึก</button>
+        <span class="msg" id="setMsg"></span>
+      </form>
+    </div>
+  </section>
+</div>
+
+<script src="vendor/supabase.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+(async function () {
+  const { db, $, esc } = KQR;
+  $('#logout').onclick = (e) => { e.preventDefault(); KQR.logout(); };
+  const branch = await KQR.init({ requireAdmin: true });
+
+  // ---------- แท็บ ----------
+  document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => {
+    document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('active', x === b));
+    document.querySelectorAll('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== b.dataset.tab));
+  }));
+
+  const say = (el, text, ok) => { el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'err'); };
+
+  // ดึงข้อมูลทีละ 1000 แถวจนครบ
+  async function fetchAll(build) {
+    const out = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await build().range(from, from + 999);
+      if (error) throw error;
+      out.push(...data);
+      if (data.length < 1000) return out;
+    }
+  }
+
+  // ---------- นักเรียน ----------
+  let students = [];
+  async function loadStudents() {
+    students = await fetchAll(() => db.from('students').select('*').eq('branch_id', branch.id).order('student_code'));
+    renderStudents();
+  }
+  function renderStudents() {
+    const q = $('#stuSearch').value.trim().toLowerCase();
+    const showInactive = $('#stuShowInactive').checked;
+    const list = students.filter((s) => (showInactive || s.status === 'Active') &&
+      (!q || [s.student_code, s.nick_name, s.full_name].join(' ').toLowerCase().includes(q)));
+    $('#stuCount').textContent = `แสดง ${list.length} จาก ${students.length} คน`;
+    $('#stuTable').innerHTML = `<tr><th>รหัส</th><th>ชื่อเล่น</th><th>ชื่อ–นามสกุล</th><th>สถานะ</th><th></th></tr>` +
+      list.map((s) => `<tr class="${s.status === 'Inactive' ? 'inactive' : ''}">
+        <td>${esc(s.student_code)}</td><td>${esc(s.nick_name)}</td><td>${esc(s.full_name)}</td><td>${esc(s.status)}</td>
+        <td><button data-edit="${s.id}">แก้ไข</button></td></tr>`).join('');
+  }
+  $('#stuSearch').oninput = renderStudents;
+  $('#stuShowInactive').onchange = renderStudents;
+  $('#stuTable').onclick = (e) => {
+    const s = students.find((x) => x.id === e.target.dataset.edit);
+    if (!s) return;
+    const f = $('#stuForm');
+    ['id', 'student_code', 'nick_name', 'full_name', 'status'].forEach((k) => (f[k].value = s[k]));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  $('#stuForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const row = { student_code: f.student_code.value.trim(), nick_name: f.nick_name.value.trim(),
+                  full_name: f.full_name.value.trim(), status: f.status.value };
+    const q = f.id.value
+      ? db.from('students').update(row).eq('id', f.id.value)
+      : db.from('students').insert({ ...row, branch_id: branch.id });
+    const { error } = await q;
+    if (error) return say($('#stuMsg'), error.code === '23505' ? 'รหัสนี้มีอยู่แล้ว' : error.message, false);
+    say($('#stuMsg'), 'บันทึกแล้ว', true);
+    f.reset(); f.id.value = '';
+    loadStudents();
+  };
+
+  // ---------- นำเข้า CSV ----------
+  function parseCSV(text) {
+    const rows = []; let row = [], cell = '', q = false;
+    text = text.replace(/^﻿/, '');
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+        else if (c === '"') q = false;
+        else cell += c;
+      } else if (c === '"') q = true;
+      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(cell); rows.push(row); row = []; cell = '';
+      } else cell += c;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter((r) => r.some((c) => c.trim() !== ''));
+  }
+  let importRows = [];
+  $('#csvFile').onchange = async (e) => { const f = e.target.files[0]; if (f) $('#csvText').value = await f.text(); };
+  $('#csvPreview').onclick = () => {
+    const rows = parseCSV($('#csvText').value);
+    if (rows.length < 2) return say($('#csvMsg'), 'ไม่พบข้อมูล', false);
+    const head = rows[0].map((h) => h.trim().toLowerCase());
+    const col = (...names) => head.findIndex((h) => names.includes(h));
+    const iCode = col('student_id', 'student_code', 'รหัส'), iNick = col('nick_name', 'ชื่อเล่น'),
+          iFull = col('full_name', 'ชื่อ-นามสกุล', 'ชื่อ–นามสกุล'), iStat = col('status', 'สถานะ');
+    if (iCode < 0) return say($('#csvMsg'), 'ไม่พบคอลัมน์ student_id', false);
+    const seen = new Set();
+    importRows = rows.slice(1).map((r) => ({
+      branch_id: branch.id,
+      student_code: (r[iCode] || '').trim(),
+      nick_name: iNick >= 0 ? (r[iNick] || '').trim() : '',
+      full_name: iFull >= 0 ? (r[iFull] || '').trim() : '',
+      status: iStat >= 0 && /^inactive$/i.test((r[iStat] || '').trim()) ? 'Inactive' : 'Active',
+    })).filter((r) => {
+      const key = /^\d+$/.test(r.student_code) ? String(+r.student_code) : r.student_code.toUpperCase();
+      if (!r.student_code || seen.has(key)) return false;
+      seen.add(key); return true;
+    });
+    $('#csvTable').innerHTML = '<tr><th>รหัส</th><th>ชื่อเล่น</th><th>ชื่อ–นามสกุล</th><th>สถานะ</th></tr>' +
+      importRows.slice(0, 200).map((r) => `<tr><td>${esc(r.student_code)}</td><td>${esc(r.nick_name)}</td>
+        <td>${esc(r.full_name)}</td><td>${r.status}</td></tr>`).join('');
+    say($('#csvMsg'), `พร้อมนำเข้า ${importRows.length} คน (แสดง 200 แถวแรก)`, true);
+    $('#csvImport').disabled = !importRows.length;
+  };
+  $('#csvImport').onclick = async () => {
+    $('#csvImport').disabled = true;
+    for (let i = 0; i < importRows.length; i += 500) {
+      const { error } = await db.from('students')
+        .upsert(importRows.slice(i, i + 500), { onConflict: 'branch_id,code_norm' });
+      if (error) return say($('#csvMsg'), 'ผิดพลาด: ' + error.message, false);
+    }
+    say($('#csvMsg'), `นำเข้าแล้ว ${importRows.length} คน`, true);
+    loadStudents();
+  };
+
+  // ---------- บัตร QR ----------
+  function qrImg(text) {
+    const q = qrcode(0, 'M'); q.addData(text); q.make();
+    return q.createDataURL(6, 2);
+  }
+  $('#badgeMake').onclick = () => {
+    const codes = $('#badgeFilter').value.split(',').map((s) => s.trim()).filter(Boolean)
+      .map((c) => (/^\d+$/.test(c) ? String(+c) : c.toUpperCase()));
+    const norm = (c) => (/^\d+$/.test(c) ? String(+c) : c.toUpperCase());
+    const list = codes.length
+      ? students.filter((s) => codes.includes(norm(s.student_code)))
+      : students.filter((s) => s.status === 'Active');
+    $('#badgeArea').innerHTML = list.map((s) => `
+      <div class="badge-card">
+        <div class="who"><b>${esc(s.nick_name || s.full_name)}</b>${esc(s.full_name)}<br><small>${esc(s.student_code)}</small></div>
+        <div class="qrs">${['MATH', 'EFL', 'TRP'].map((sub) => `
+          <div><img src="${qrImg(s.student_code + '#' + sub)}" alt="${sub}"><div>${sub}</div></div>`).join('')}</div>
+      </div>`).join('') || '<div class="empty">ไม่พบนักเรียน</div>';
+  };
+  $('#badgePrint').onclick = () => window.print();
+
+  // ---------- ประวัติ ----------
+  const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
+  $('#hFrom').value = todayStr; $('#hTo').value = todayStr;
+  let history = [];
+  const fmt = (ts) => new Date(ts).toLocaleString('sv-SE', { timeZone: 'Asia/Bangkok' });
+  $('#hLoad').onclick = async () => {
+    const from = new Date($('#hFrom').value + 'T00:00:00+07:00').toISOString();
+    const to = new Date(new Date($('#hTo').value + 'T00:00:00+07:00').getTime() + 86400000).toISOString();
+    const code = $('#hCode').value.trim();
+    try {
+      history = await fetchAll(() => {
+        let q = db.from('scans').select('*').eq('branch_id', branch.id)
+          .gte('scanned_at', from).lt('scanned_at', to).order('scanned_at');
+        if (code) q = q.eq('student_code', code);
+        return q;
+      });
+    } catch (err) { $('#hCount').textContent = err.message; return; }
+    $('#hCount').textContent = history.length + ' รายการ';
+    $('#hCsv').disabled = !history.length;
+    $('#hTable').innerHTML = '<tr><th>เวลา</th><th>รหัส</th><th>ชื่อ</th><th>ทิศทาง</th><th>วิชา</th><th>วิธี</th><th>นาที</th><th>เกินเวลา</th></tr>' +
+      history.map((r) => `<tr><td>${fmt(r.scanned_at)}</td><td>${esc(r.student_code)}</td><td>${esc(r.full_name)}</td>
+        <td>${r.direction}</td><td>${r.subject}</td><td>${r.method}</td><td>${r.duration_min ?? ''}</td>
+        <td>${r.over_limit ? '⚠️' : ''}</td></tr>`).join('');
+  };
+  $('#hCsv').onclick = () => {
+    const head = ['Timestamp', 'Student ID', 'Full Name', 'Direction', 'Subject', 'Method', 'Duration (min)', 'Over limit', 'Device'];
+    const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [head.map(q).join(',')].concat(history.map((r) => [fmt(r.scanned_at), r.student_code, r.full_name,
+      r.direction, r.subject, r.method, r.duration_min, r.over_limit ? 'Y' : '', r.device_id].map(q).join(',')));
+    const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `scans_${branch.code}_${$('#hFrom').value}_${$('#hTo').value}.csv`;
+    a.click();
+  };
+
+  // ---------- ตั้งค่า ----------
+  async function loadSettings() {
+    const { data, error } = await db.from('branch_settings').select('*').eq('branch_id', branch.id).single();
+    if (error) return say($('#setMsg'), error.message, false);
+    const f = $('#setForm');
+    ['min_seconds_between_scans', 'min_minutes_before_out', 'min_minutes_reentry', 'over_limit_minutes']
+      .forEach((k) => (f[k].value = data[k]));
+  }
+  $('#setForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target, row = {};
+    ['min_seconds_between_scans', 'min_minutes_before_out', 'min_minutes_reentry', 'over_limit_minutes']
+      .forEach((k) => (row[k] = parseInt(f[k].value, 10)));
+    row.updated_at = new Date().toISOString();
+    const { error } = await db.from('branch_settings').update(row).eq('branch_id', branch.id);
+    say($('#setMsg'), error ? error.message : 'บันทึกแล้ว มีผลกับการสแกนครั้งถัดไปทันที', !error);
+  };
+
+  loadStudents();
+  loadSettings();
+})();
+</script>
+</body>
+</html>
