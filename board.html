@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>สถานะนักเรียน (แสดงผลอย่างเดียว)</title>
 <link rel="stylesheet" href="style.css">
-<style>.wrap{max-width:none}</style>
+<style>.wrap{max-width:none}
+.chip{display:inline-block;font-size:.55em;font-weight:700;padding:1px 8px;border-radius:6px;color:#fff;vertical-align:middle}
+.chip.MATH{background:#2563eb}.chip.EFL{background:#d97706}.chip.TRP{background:#059669}</style>
 </head>
 <body class="board">
 <div class="wrap">
@@ -49,7 +51,7 @@
           const m = KQR.minutesSince(r.since);
           const over = m >= r.over_limit_minutes;
           return `<div class="item ${over ? 'over' : ''}">
-            <div class="name">${esc(r.nick_name || r.full_name)} <span class="tag">${esc(r.subject)}</span></div>
+            <div class="name">${esc(r.nick_name || r.full_name)} <span class="chip ${esc(r.subject)}">${esc(r.subject)}</span></div>
             <div class="mins">${m} นาที${over ? ' ⚠️' : ''}</div></div>`;
         }).join('') : '<div class="empty">ไม่มีนักเรียน</div>';
       });
