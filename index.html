@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2563eb">
 <title>QR Check-in/out</title>
 <link rel="stylesheet" href="style.css">
 <style>
@@ -40,16 +41,15 @@
   .chip.MATH { background: #2563eb; } .chip.EFL { background: #d97706; } .chip.TRP { background: #059669; }
 
   /* ผลเต็มจอ */
-  .flash { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; text-align: center; color: #fff;
-    padding: 24px; opacity: 0; pointer-events: none; }
-  .flash.show { opacity: 1; pointer-events: auto; }
+  /* ซ่อนด้วย display:none (ไม่ใช่ opacity) เพราะ Safari บน iPhone จะเอาสีของกล่องที่ซ่อนไปย้อมแถบด้านบน/ล่าง */
+  .flash { position: fixed; inset: 0; z-index: 50; display: none; place-items: center; text-align: center; color: #fff; padding: 24px; }
+  .flash.show { display: grid; }
   .flash.in { background: #0f9d4a; } .flash.out { background: #e07a00; } .flash.err { background: #d32020; }
   .flash svg { width: clamp(72px, 12vw, 120px); height: auto; }
   .flash .k { font-size: clamp(22px, 3.2vw, 36px); font-weight: 700; margin-top: 6px; }
   .flash .nm { font-size: clamp(52px, 11vw, 130px); font-weight: 800; line-height: 1.02; margin: 4px 0; }
   .flash .ln { font-size: clamp(18px, 2.6vw, 28px); }
   .flash .hint2 { font-size: 14px; opacity: .8; margin-top: 18px; }
-  @media (prefers-reduced-motion: no-preference) { .flash { transition: opacity .18s; } }
 
   /* มือถือ: สองห้องอยู่ข้างกัน แบบกระชับ */
   @media (max-width: 760px) {
@@ -85,7 +85,7 @@
     <button id="btnStop" disabled>หยุด</button>
     <button id="btnSwitch" disabled>สลับกล้อง</button>
   </div>
-  <div id="hint" class="muted">ไม่ได้ยินเสียง? แตะหน้าจอหนึ่งครั้งเพื่ออนุญาตเสียง</div>
+  <div id="hint" class="muted">แตะหน้าจอหนึ่งครั้งเพื่อเปิดเสียงตอนสแกน</div>
 
   <div class="rooms">
     <div class="room"><h3>ห้องเลข <span class="hide-sm">(MATH)</span> · <b id="count-math">0</b> คน</h3><div id="list-math"></div></div>
@@ -109,10 +109,32 @@
   const SUBJ = { MATH: 'เลข', EFL: 'อังกฤษ', TRP: 'ไทย' };
 
   // ---------- เสียง ----------
+  // iPhone/iPad: ต้องเปิดเสียงจากการแตะหน้าจอก่อน และตั้ง audioSession ให้ดังแม้เปิดโหมดเงียบ
   let audio;
+  function ensureAudio() {
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state !== 'running') audio.resume();
+      const b = audio.createBuffer(1, 1, 22050), src = audio.createBufferSource();   // เสียงเงียบสั้น ๆ เพื่อปลดล็อก
+      src.buffer = b; src.connect(audio.destination); src.start(0);
+    } catch (_) {}
+  }
+  function unlockOnTouch() {
+    ensureAudio();
+    setTimeout(() => {
+      if (audio && audio.state === 'running') {
+        $('#hint').hidden = true;
+        ['pointerdown', 'touchend', 'click'].forEach((ev) => document.removeEventListener(ev, unlockOnTouch, true));
+      }
+    }, 150);
+  }
+  ['pointerdown', 'touchend', 'click'].forEach((ev) => document.addEventListener(ev, unlockOnTouch, true));
+
   function beep(kind) {
     try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (!audio) return;
+      if (audio.state !== 'running') audio.resume();
       const g = audio.createGain(); g.gain.value = 0.25; g.connect(audio.destination);
       const tone = (f, t0, len) => { const o = audio.createOscillator(); o.frequency.value = f; o.connect(g);
         o.start(audio.currentTime + t0); o.stop(audio.currentTime + t0 + len); };
@@ -121,11 +143,6 @@
       else { tone(220, 0, .4); }
     } catch (_) {}
   }
-  document.addEventListener('click', () => {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-    audio.resume && audio.resume();
-    $('#hint').hidden = true;
-  }, { once: true });
 
   // ---------- ผลเต็มจอ ----------
   const ICON = {
@@ -147,9 +164,9 @@
       <div class="hint2">แตะเพื่อปิด</div></div>`;
     beep(kind);
     clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => (f.className = 'flash ' + kind), kind === 'err' ? 3500 : 2500);
+    flashTimer = setTimeout(() => { f.className = 'flash'; f.innerHTML = ''; }, kind === 'err' ? 3500 : 2500);
   }
-  $('#flash').onclick = () => { clearTimeout(flashTimer); $('#flash').className = 'flash'; };
+  $('#flash').onclick = () => { clearTimeout(flashTimer); $('#flash').className = 'flash'; $('#flash').innerHTML = ''; };
 
   // ---------- สแกน ----------
   let busy = false, lastText = '', lastAt = 0;
@@ -182,6 +199,7 @@
     return back >= 0 ? back : cams.length - 1;
   }
   async function startScan() {
+    ensureAudio();
     $('#btnStart').disabled = true;
     try {
       qr = qr || new Html5Qrcode('reader');
