@@ -123,6 +123,17 @@
         <span class="msg" id="setMsg"></span>
       </form>
     </div>
+    <div class="card">
+      <h2>ลิงก์บอร์ดสำหรับทีวี (ไม่ต้องล็อกอิน)</h2>
+      <p class="muted">เปิดลิงก์นี้บนทีวีครั้งเดียว แล้วกดบุ๊กมาร์กไว้ ทีวีจะจำไว้ ไม่ต้องใส่อีเมล/รหัสผ่าน · ลิงก์นี้ดูรายชื่อได้อย่างเดียว สแกนหรือแก้ไขข้อมูลไม่ได้</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input id="boardLink" readonly style="flex:1;min-width:260px;font-size:18px;font-weight:700" placeholder="กดปุ่มเพื่อสร้างลิงก์">
+        <button class="primary" id="btnBoardLink">แสดงลิงก์</button>
+        <button id="btnBoardCopy">คัดลอก</button>
+        <button class="danger" id="btnBoardNew">สร้างลิงก์ใหม่ (ยกเลิกลิงก์เดิม)</button>
+      </div>
+      <span class="msg" id="boardMsg"></span>
+    </div>
   </section>
 </div>
 
@@ -295,6 +306,23 @@
     row.updated_at = new Date().toISOString();
     const { error } = await db.from('branch_settings').update(row).eq('branch_id', branch.id);
     say($('#setMsg'), error ? error.message : 'บันทึกแล้ว มีผลกับการสแกนครั้งถัดไปทันที', !error);
+  };
+
+  // ---------- ลิงก์บอร์ดทีวี ----------
+  async function boardLink(isNew) {
+    if (isNew && !confirm('สร้างลิงก์ใหม่? ทีวีที่ใช้ลิงก์เดิมจะต้องเปิดลิงก์ใหม่')) return;
+    const { data, error } = await db.rpc('board_link_token', { p_branch: branch.id, p_new: !!isNew });
+    if (error) return say($('#boardMsg'), error.message, false);
+    $('#boardLink').value = new URL('board.html?key=' + data, location.href).href;
+    say($('#boardMsg'), isNew ? 'สร้างลิงก์ใหม่แล้ว ลิงก์เดิมใช้ไม่ได้แล้ว' : '', true);
+  }
+  $('#btnBoardLink').onclick = () => boardLink(false);
+  $('#btnBoardNew').onclick = () => boardLink(true);
+  $('#btnBoardCopy').onclick = async () => {
+    if (!$('#boardLink').value) await boardLink(false);
+    $('#boardLink').select();
+    try { await navigator.clipboard.writeText($('#boardLink').value); say($('#boardMsg'), 'คัดลอกแล้ว', true); }
+    catch { document.execCommand('copy'); }
   };
 
   loadStudents();

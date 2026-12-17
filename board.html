@@ -5,22 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>สถานะนักเรียน (แสดงผลอย่างเดียว)</title>
 <link rel="stylesheet" href="style.css">
-<style>.wrap{max-width:none}
-.chip{display:inline-block;font-size:.55em;font-weight:700;padding:1px 8px;border-radius:6px;color:#fff;vertical-align:middle}
+<style>
+html,body{height:100%}
+body.board{overflow:hidden}
+.wrap{max-width:none;height:100vh;display:flex;flex-direction:column;padding:10px;box-sizing:border-box}
+.chip{display:inline-block;font-size:.6em;font-weight:700;padding:1px .45em;border-radius:6px;color:#fff;vertical-align:middle;margin-left:.25em}
 .chip.MATH{background:#2563eb}.chip.EFL{background:#d97706}.chip.TRP{background:#059669}
-body.board h1{font-size:34px}
-.bsub{font-size:22px;font-weight:600;color:var(--muted)}
-body.board .clock{font-size:46px;font-weight:700}
-body.board h3{font-size:32px}
-body.board .count{font-size:22px}
-body.board .list .item{display:grid;grid-template-columns:1fr auto;gap:4px 14px;padding:14px 6px 16px;font-size:inherit}
-.item .name{font-size:36px;font-weight:700;line-height:1.2}
-.item .name .code{font-size:26px;color:var(--muted);margin-right:10px;font-variant-numeric:tabular-nums}
-.item .fn{font-size:24px;font-weight:400;color:var(--muted);margin-left:12px}
-.item .mins{font-family:inherit;font-variant-numeric:tabular-nums;font-size:38px;font-weight:700;align-self:center;grid-column:2}
-.item .gauge{grid-column:1/-1;height:12px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin-top:6px}
+.card.top{padding:8px 16px;margin-bottom:10px}
+body.board h1{font-size:26px;display:inline}
+.bsub{display:inline;font-size:20px;font-weight:600;color:var(--muted);margin-left:12px}
+body.board .clock{font-family:inherit;font-size:40px;font-weight:800;font-variant-numeric:tabular-nums}
+.grid2{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2 .card{display:flex;flex-direction:column;min-height:0;margin:0;padding:10px 14px}
+body.board h3{font-size:30px;margin-bottom:4px}
+body.board .count{font-size:22px;font-weight:700}
+.list{flex:1;min-height:0;overflow:hidden;display:grid;grid-template-rows:repeat(9,1fr);align-content:start;font-size:var(--fs,30px)}
+body.board .list .item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;gap:2px 12px;padding:0 2px;border-bottom:1px solid var(--line);font-size:inherit}
+.item .name{font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .name .code{font-size:.72em;color:var(--muted);margin-right:.35em;font-variant-numeric:tabular-nums}
+.item .fn{font-size:.68em;font-weight:400;color:var(--muted);margin-left:.4em}
+.item .mins{font-family:inherit;font-variant-numeric:tabular-nums;font-weight:800;align-self:center}
+.item.over .mins{color:var(--over)}
+.item .gauge{grid-column:1/-1;height:max(5px,.2em);background:#e5e7eb;border-radius:99px;overflow:hidden}
 .item .gauge i{display:block;height:100%;border-radius:99px}
-@media (max-width:760px){.item .name{font-size:26px}.item .name .code{font-size:18px}.item .fn{font-size:16px}.item .mins{font-size:26px}body.board .clock{font-size:30px}}
+@media (max-width:760px){body.board{overflow:auto}.wrap{height:auto}.grid2{grid-template-columns:1fr!important}.list{overflow:visible}}
 </style>
 </head>
 <body class="board">
@@ -28,7 +36,7 @@ body.board .list .item{display:grid;grid-template-columns:1fr auto;gap:4px 14px;
   <div class="card top">
     <div>
       <h1 data-branch-name>Kumon</h1>
-      <div class="bsub" data-branch-sub></div>
+      <span class="bsub" data-branch-sub></span>
     </div>
     <div class="clock" id="clock"></div>
   </div>
@@ -38,7 +46,7 @@ body.board .list .item{display:grid;grid-template-columns:1fr auto;gap:4px 14px;
     <div class="card"><h3><span data-room-title="lang"></span><span class="count" id="count-lang">0 คน</span></h3>
       <div class="list" id="list-lang"></div></div>
   </div>
-  <div class="muted" id="status"></div>
+  <div class="muted" id="status" style="font-size:12px;margin-top:4px"></div>
 </div>
 
 <script src="vendor/supabase.js"></script>
@@ -52,31 +60,75 @@ body.board .list .item{display:grid;grid-template-columns:1fr auto;gap:4px 14px;
     new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Bangkok' }));
   tick(); setInterval(tick, 1000);
 
-  const branch = await KQR.init();
+  // แสดง 9 คนต่อห้อง ถ้าเกินจะสลับหน้าอัตโนมัติทุก 8 วินาที (เรียงคนที่อยู่นานสุดก่อน)
+  const PER_PAGE = 9, PAGE_MS = 8000;
+  const data = { math: [], lang: [] }, page = { math: 0, lang: 0 };
+  const rowHtml = (r) => {
+    const m = r.m, lim = r.over_limit_minutes, over = m >= lim;
+    const pct = Math.min(100, (m / lim) * 100);
+    const col = over ? 'var(--over)' : m >= lim - 10 ? '#f0a020' : '#16a34a';
+    return `<div class="item ${over ? 'over' : ''}">
+      <div class="name"><span class="code">${esc(r.student_code)}</span>${esc(r.nick_name || '-')} <span class="chip ${esc(r.subject)}">${esc(r.subject)}</span><span class="fn">${esc(r.full_name || '')}</span></div>
+      <div class="mins">${m} นาที</div>
+      <div class="gauge"><i style="width:${pct}%;background:${col}"></i></div></div>`;
+  };
+  function sizeRows() {
+    document.querySelectorAll('.list').forEach((list) => {
+      if (window.innerWidth <= 760) { list.style.removeProperty('--fs'); return; }
+      const rowH = list.clientHeight / PER_PAGE;
+      list.style.setProperty('--fs', Math.max(14, Math.floor(rowH / 2.4)) + 'px');
+    });
+  }
+  function draw(room) {
+    const rows = data[room], pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
+    if (page[room] >= pages) page[room] = 0;
+    const slice = rows.slice(page[room] * PER_PAGE, page[room] * PER_PAGE + PER_PAGE);
+    $('#count-' + room).textContent = rows.length + ' คน' + (pages > 1 ? `  ·  หน้า ${page[room] + 1}/${pages}` : '');
+    $('#list-' + room).innerHTML = slice.length ? slice.map(rowHtml).join('') : '<div class="empty">ไม่มีนักเรียน</div>';
+  }
+  setInterval(() => { Object.keys(page).forEach((room) => { page[room]++; draw(room); }); }, PAGE_MS);
+  window.addEventListener('resize', sizeRows);
 
-  KQR.watchPresence({
-    branchId: branch.id,
-    render(rows) {
-      const rooms = KQR.splitRooms(rows);
-      Object.keys(rooms).forEach((room) => {
-        const list = rooms[room];
-        $('#count-' + room).textContent = list.length + ' คน';
-        const sorted = list.map((r) => ({ ...r, m: KQR.minutesSince(r.since) })).sort((a, b) => b.m - a.m);
-        $('#list-' + room).innerHTML = sorted.length ? sorted.map((r) => {
-          const m = r.m, lim = r.over_limit_minutes;
-          const over = m >= lim;
-          const pct = Math.min(100, (m / lim) * 100);
-          const col = over ? 'var(--over)' : m >= lim - 10 ? '#f0a020' : '#16a34a';
-          return `<div class="item ${over ? 'over' : ''}">
-            <div class="name"><span class="code">${esc(r.student_code)}</span>${esc(r.nick_name || '-')} <span class="chip ${esc(r.subject)}">${esc(r.subject)}</span><span class="fn">${esc(r.full_name || '')}</span></div>
-            <div class="mins">${m} นาที</div>
-            <div class="gauge"><i style="width:${pct}%;background:${col}"></i></div></div>`;
-        }).join('') : '<div class="empty">ไม่มีนักเรียน</div>';
-      });
-      $('#status').textContent = 'อัปเดตล่าสุด ' + new Date().toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok' });
-    },
-    onError(err) { $('#status').textContent = 'เชื่อมต่อไม่ได้: ' + err.message; },
-  });
+  function renderAll(rows) {
+    const rooms = KQR.splitRooms(rows);
+    Object.keys(rooms).forEach((room) => {
+      data[room] = rooms[room].map((r) => ({ ...r, m: KQR.minutesSince(r.since) })).sort((a, b) => b.m - a.m);
+      draw(room);
+    });
+    sizeRows();
+    $('#status').textContent = 'อัปเดตล่าสุด ' + new Date().toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok' });
+  }
+  const onError = (err) => { $('#status').textContent = 'เชื่อมต่อไม่ได้: ' + err.message; };
+
+  // โหมดทีวี: เปิดด้วยลิงก์ board.html?key=... ไม่ต้องล็อกอิน (เครื่องจะจำลิงก์ไว้)
+  const urlKey = new URLSearchParams(location.search).get('key');
+  if (urlKey) localStorage.setItem('kqr.boardKey', urlKey);
+  const key = urlKey || localStorage.getItem('kqr.boardKey');
+
+  if (key) {
+    let rows = [];
+    async function refresh() {
+      const { data: res, error } = await KQR.db.rpc('board_presence', { p_token: key });
+      if (error) {
+        if (/ลิงก์บอร์ด/.test(error.message)) {
+          localStorage.removeItem('kqr.boardKey');
+          $('#status').textContent = 'ลิงก์บอร์ดนี้ถูกยกเลิกแล้ว กรุณาขอลิงก์ใหม่จากหน้าผู้ดูแล';
+          return;
+        }
+        return onError(error);
+      }
+      document.querySelectorAll('[data-branch-sub]').forEach((el) => (el.textContent = res.branch_name));
+      rows = res.rows || [];
+      renderAll(rows);
+    }
+    refresh();
+    setInterval(refresh, 10000);                 // ดึงข้อมูลใหม่ทุก 10 วินาที
+    setInterval(() => renderAll(rows), 30000);   // อัปเดตตัวเลขนาที
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  } else {
+    const branch = await KQR.init();
+    KQR.watchPresence({ branchId: branch.id, render: renderAll, onError });
+  }
 })();
 </script>
 </body>
