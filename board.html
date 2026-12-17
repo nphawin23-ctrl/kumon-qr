@@ -7,14 +7,28 @@
 <link rel="stylesheet" href="style.css">
 <style>.wrap{max-width:none}
 .chip{display:inline-block;font-size:.55em;font-weight:700;padding:1px 8px;border-radius:6px;color:#fff;vertical-align:middle}
-.chip.MATH{background:#2563eb}.chip.EFL{background:#d97706}.chip.TRP{background:#059669}</style>
+.chip.MATH{background:#2563eb}.chip.EFL{background:#d97706}.chip.TRP{background:#059669}
+body.board h1{font-size:34px}
+.bsub{font-size:22px;font-weight:600;color:var(--muted)}
+body.board .clock{font-size:46px;font-weight:700}
+body.board h3{font-size:32px}
+body.board .count{font-size:22px}
+body.board .list .item{display:grid;grid-template-columns:1fr auto;gap:4px 14px;padding:14px 6px 16px;font-size:inherit}
+.item .name{font-size:36px;font-weight:700;line-height:1.2}
+.item .name .code{font-size:26px;color:var(--muted);margin-right:10px;font-variant-numeric:tabular-nums}
+.item .fn{font-size:24px;font-weight:400;color:var(--muted);margin-left:12px}
+.item .mins{font-family:inherit;font-variant-numeric:tabular-nums;font-size:38px;font-weight:700;align-self:center;grid-column:2}
+.item .gauge{grid-column:1/-1;height:12px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin-top:6px}
+.item .gauge i{display:block;height:100%;border-radius:99px}
+@media (max-width:760px){.item .name{font-size:26px}.item .name .code{font-size:18px}.item .fn{font-size:16px}.item .mins{font-size:26px}body.board .clock{font-size:30px}}
+</style>
 </head>
 <body class="board">
 <div class="wrap">
   <div class="card top">
     <div>
       <h1 data-branch-name>Kumon</h1>
-      <div class="muted"><span data-branch-sub></span> · สถานะนักเรียน (แสดงผลอย่างเดียว) · อัปเดตทันทีเมื่อมีการสแกน</div>
+      <div class="bsub" data-branch-sub></div>
     </div>
     <div class="clock" id="clock"></div>
   </div>
@@ -47,12 +61,16 @@
       Object.keys(rooms).forEach((room) => {
         const list = rooms[room];
         $('#count-' + room).textContent = list.length + ' คน';
-        $('#list-' + room).innerHTML = list.length ? list.map((r) => {
-          const m = KQR.minutesSince(r.since);
-          const over = m >= r.over_limit_minutes;
+        const sorted = list.map((r) => ({ ...r, m: KQR.minutesSince(r.since) })).sort((a, b) => b.m - a.m);
+        $('#list-' + room).innerHTML = sorted.length ? sorted.map((r) => {
+          const m = r.m, lim = r.over_limit_minutes;
+          const over = m >= lim;
+          const pct = Math.min(100, (m / lim) * 100);
+          const col = over ? 'var(--over)' : m >= lim - 10 ? '#f0a020' : '#16a34a';
           return `<div class="item ${over ? 'over' : ''}">
-            <div class="name">${esc(r.nick_name || r.full_name)} <span class="chip ${esc(r.subject)}">${esc(r.subject)}</span></div>
-            <div class="mins">${m} นาที${over ? ' ⚠️' : ''}</div></div>`;
+            <div class="name"><span class="code">${esc(r.student_code)}</span>${esc(r.nick_name || '-')} <span class="chip ${esc(r.subject)}">${esc(r.subject)}</span><span class="fn">${esc(r.full_name || '')}</span></div>
+            <div class="mins">${m} นาที</div>
+            <div class="gauge"><i style="width:${pct}%;background:${col}"></i></div></div>`;
         }).join('') : '<div class="empty">ไม่มีนักเรียน</div>';
       });
       $('#status').textContent = 'อัปเดตล่าสุด ' + new Date().toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok' });

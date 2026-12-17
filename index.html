@@ -12,6 +12,11 @@
   .bar-top .in { max-width: 1240px; margin: 0 auto; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
   .bar-top h1 { font-size: 22px; }
   .bar-top small { opacity: .85; }
+  .clock { text-align: center; line-height: 1.1; }
+  .clock b { display: block; font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .5px; }
+  .clock span { font-size: 13px; opacity: .9; }
+  .st .n .code { font-size: 15px; font-weight: 700; color: var(--muted); margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .st .n .fn { font-size: 16px; font-weight: 400; color: var(--muted); margin-left: 8px; }
   .bar-top nav a { color: #fff; margin-left: 14px; text-decoration: none; font-size: 15px; }
   .wrap { max-width: 1240px; }
   .hello { text-align: center; font-size: clamp(20px, 2.6vw, 28px); font-weight: 700; margin: 6px 0 10px; }
@@ -61,7 +66,10 @@
     .room h3 b { font-size: 22px; }
     .st { grid-template-columns: minmax(0, 1fr) auto; padding: 7px 0; gap: 3px 6px; }
     .st .n { grid-column: 1 / -1; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .st .n small { display: none; }
+    .st .n .code { font-size: 13px; margin-right: 4px; }
+    .st .n .fn { display: block; margin-left: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+    .clock b { font-size: 22px; }
+    .clock span { font-size: 11px; }
     .st .m { font-size: 15px; }
     .st button { min-height: 30px; padding: 2px 8px; font-size: 12px; }
     .chip { font-size: 10px; padding: 0 5px; }
@@ -72,12 +80,12 @@
 <body>
 <div class="bar-top"><div class="in">
   <div><h1 data-branch-name>Kumon</h1><small data-branch-sub></small></div>
+  <div class="clock"><b id="clkTime">--:--:--</b><span id="clkDate"></span></div>
   <nav><a href="board.html" target="_blank">บอร์ด</a><a href="admin.html">ผู้ดูแล</a><a href="#" id="logout">ออกจากระบบ</a></nav>
 </div></div>
 
 <div class="wrap">
-  <div class="hello">ยื่นบัตร QR ให้กล้องได้เลย
-    <small>สแกนวิชาที่จะเรียน · เรียนเสร็จแล้วสแกนวิชาเดิมอีกครั้ง</small></div>
+  <div class="hello">เริ่มสแกน QR Code</div>
 
   <div class="camera"><div id="reader"></div></div>
   <div class="ctrl">
@@ -236,6 +244,14 @@
   $('#btnSwitch').onclick = switchCamera;
   if (localStorage.getItem('kqr.autostart')) startScan();   // เปิดกล้องเองถ้าครั้งก่อนเปิดไว้
 
+  // ---------- นาฬิกาเวลาจริง (เวลาไทย) ----------
+  function tickClock() {
+    const now = new Date();
+    $('#clkTime').textContent = now.toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour12: false });
+    $('#clkDate').textContent = now.toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  tickClock(); setInterval(tickClock, 1000);
+
   // ---------- สองห้อง: เรียงเวลาเรียนจากมากไปน้อย ----------
   function gaugeColor(m, limit) { return m >= limit ? 'var(--err)' : m >= limit - 10 ? '#f0a020' : 'var(--in)'; }
   function renderRoom(room, list) {
@@ -245,7 +261,7 @@
       const over = r.m >= r.over_limit_minutes;
       const pct = Math.min(100, (r.m / r.over_limit_minutes) * 100);
       return `<div class="st ${over ? 'over' : ''}">
-        <div class="n">${esc(r.nick_name || r.full_name)} <span class="chip ${esc(r.subject)}">${esc(r.subject)}</span><small>${esc(r.student_code)}</small></div>
+        <div class="n"><span class="code">${esc(r.student_code)}</span>${esc(r.nick_name || '-')} <span class="chip ${esc(r.subject)}">${esc(r.subject)}</span><span class="fn">${esc(r.full_name || '')}</span></div>
         <div class="m">${r.m} นาที</div>
         <button class="danger" data-out="${esc(r.student_id)}" data-name="${esc(r.nick_name || r.full_name)}">ออก</button>
         <div class="gauge"><i style="width:${pct}%;background:${gaugeColor(r.m, r.over_limit_minutes)}"></i></div>
