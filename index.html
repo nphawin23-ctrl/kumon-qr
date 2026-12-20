@@ -118,6 +118,7 @@
 <script src="vendor/supabase.js"></script>
 <script src="vendor/html5-qrcode.min.js"></script>
 <script src="config.js"></script>
+<script src="sounds.js"></script>
 <script src="common.js"></script>
 <script>
 (async function () {
@@ -151,18 +152,8 @@
   }
   ['pointerdown', 'touchend', 'click'].forEach((ev) => document.addEventListener(ev, unlockOnTouch, true));
 
-  function beep(kind) {
-    try {
-      if (!audio) return;
-      if (audio.state !== 'running') audio.resume();
-      const g = audio.createGain(); g.gain.value = 0.25; g.connect(audio.destination);
-      const tone = (f, t0, len) => { const o = audio.createOscillator(); o.frequency.value = f; o.connect(g);
-        o.start(audio.currentTime + t0); o.stop(audio.currentTime + t0 + len); };
-      if (kind === 'in') { tone(880, 0, .12); tone(1175, .14, .12); }
-      else if (kind === 'out') { tone(1175, 0, .12); tone(880, .14, .12); }
-      else { tone(220, 0, .4); }
-    } catch (_) {}
-  }
+  // เสียงตามเทศกาล อยู่ใน sounds.js (เปลี่ยนเองตามวันที่)
+  function beep(kind) { if (window.KQR_SOUND) KQR_SOUND.play(audio, kind); }
 
   // ---------- ผลเต็มจอ ----------
   const ICON = {
