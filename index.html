@@ -51,6 +51,7 @@
   .st button { min-height: 36px; padding: 4px 10px; font-size: 14px; }
   .chip { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 6px; color: #fff; vertical-align: middle; }
   .chip.MATH { background: #2563eb; } .chip.EFL { background: #d97706; } .chip.TRP { background: #059669; }
+  .st .n .chip { margin-right: 6px; }
 
   /* ผลเต็มจอ */
   /* ซ่อนด้วย display:none (ไม่ใช่ opacity) เพราะ Safari บน iPhone จะเอาสีของกล่องที่ซ่อนไปย้อมแถบด้านบน/ล่าง */
@@ -273,7 +274,7 @@
       const over = r.m >= r.over_limit_minutes;
       const pct = Math.min(100, (r.m / r.over_limit_minutes) * 100);
       return `<div class="st ${over ? 'over' : ''}">
-        <div class="n"><span class="code">${esc(r.student_code)}</span>${esc(r.nick_name || '-')} <span class="chip ${esc(r.subject)}">${esc(r.subject)}</span><span class="fn">${esc(r.full_name || '')}</span>${r.teacher ? `<span class="tch">${esc(r.teacher)}</span>` : ''}</div>
+        <div class="n"><span class="chip ${esc(r.subject)}">${esc(r.subject)}</span><span class="code">${esc(r.student_code)}</span>${esc(r.nick_name || '-')}<span class="fn">${esc(r.full_name || '')}</span>${r.teacher ? `<span class="tch">${esc(r.teacher)}</span>` : ''}</div>
         <div class="m">${r.m} นาที</div>
         <button class="danger" data-out="${esc(r.student_id)}" data-name="${esc(r.nick_name || r.full_name)}">ออก</button>
         <div class="gauge"><i style="width:${pct}%;background:${gaugeColor(r.m, r.over_limit_minutes)}"></i></div>

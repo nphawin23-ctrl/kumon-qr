@@ -172,8 +172,9 @@
       .sort((a, b) => (a.teacher === 'ไม่ระบุครู') - (b.teacher === 'ไม่ระบุครู') || b.now - a.now || b.total - a.total);
   }
   function teacherBarHtml(stats) {
-    return stats.map((x) => `<span class="tstat${x.now ? '' : ' zero'}">${esc(x.teacher)} <b>${x.now}</b>` +
-      (x.total ? `<small>/${x.total}</small>` : '') + '</span>').join('');
+    // แสดงเฉพาะจำนวนเด็กที่อยู่ในห้องตอนนี้ (ไม่แสดงจำนวนทั้งหมด และซ่อนครูที่ไม่มีเด็กในห้อง)
+    return stats.filter((x) => x.now > 0)
+      .map((x) => `<span class="tstat">${esc(x.teacher)} <b>${x.now}</b></span>`).join('');
   }
 
   window.KQR = { db, CFG, $, esc, init, logout, deviceId, watchPresence, minutesSince, splitRooms, fmtTime,

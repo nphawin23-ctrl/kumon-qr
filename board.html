@@ -11,6 +11,7 @@ body.board{overflow:hidden}
 .wrap{max-width:none;height:100vh;display:flex;flex-direction:column;padding:10px;box-sizing:border-box}
 .chip{display:inline-block;font-size:.6em;font-weight:700;padding:1px .45em;border-radius:6px;color:#fff;vertical-align:middle;margin-left:.25em}
 .chip.MATH{background:#2563eb}.chip.EFL{background:#d97706}.chip.TRP{background:#059669}
+.item .name .chip{margin:0 .35em 0 0}
 .card.top{padding:8px 16px;margin-bottom:10px}
 body.board h1{font-size:26px;display:inline}
 .bsub{display:inline;font-size:20px;font-weight:600;color:var(--muted);margin-left:12px}
@@ -75,7 +76,7 @@ body.board .list .item{display:grid;grid-template-columns:minmax(0,1fr) auto;ali
     const pct = Math.min(100, (m / lim) * 100);
     const col = over ? 'var(--over)' : m >= lim - 10 ? '#f0a020' : '#16a34a';
     return `<div class="item ${over ? 'over' : ''}">
-      <div class="name"><span class="code">${esc(r.student_code)}</span>${esc(r.nick_name || '-')} <span class="chip ${esc(r.subject)}">${esc(r.subject)}</span><span class="fn">${esc(r.full_name || '')}</span>${r.teacher ? `<span class="tch">${esc(r.teacher)}</span>` : ''}</div>
+      <div class="name"><span class="chip ${esc(r.subject)}">${esc(r.subject)}</span><span class="code">${esc(r.student_code)}</span>${esc(r.nick_name || '-')}<span class="fn">${esc(r.full_name || '')}</span>${r.teacher ? `<span class="tch">${esc(r.teacher)}</span>` : ''}</div>
       <div class="mins">${m} นาที</div>
       <div class="gauge"><i style="width:${pct}%;background:${col}"></i></div></div>`;
   };
