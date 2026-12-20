@@ -9,7 +9,7 @@
 html,body{height:100%}
 body.board{overflow:hidden}
 .wrap{max-width:none;height:100vh;display:flex;flex-direction:column;padding:10px;box-sizing:border-box}
-.chip{display:inline-block;font-size:.6em;font-weight:700;padding:1px .45em;border-radius:6px;color:#fff;vertical-align:middle;margin-left:.25em}
+.chip{display:inline-block;font-size:.66em;font-weight:700;padding:1px .45em;border-radius:6px;color:#fff;vertical-align:middle;margin-left:.25em}
 .chip.MATH{background:#2563eb}.chip.EFL{background:#d97706}.chip.TRP{background:#059669}
 .item .name .chip{margin:0 .35em 0 0}
 .card.top{padding:8px 16px;margin-bottom:10px}
@@ -18,13 +18,17 @@ body.board h1{font-size:26px;display:inline}
 body.board .clock{font-family:inherit;font-size:40px;font-weight:800;font-variant-numeric:tabular-nums}
 .grid2{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .grid2 .card{display:flex;flex-direction:column;min-height:0;margin:0;padding:10px 14px}
-body.board h3{font-size:30px;margin-bottom:4px}
-body.board .count{font-size:22px;font-weight:700}
+body.board h3{font-size:clamp(26px,1.8vw,46px);margin-bottom:4px}
+body.board .count{font-size:clamp(20px,1.3vw,34px);font-weight:700}
 .list{flex:1;min-height:0;overflow:hidden;display:grid;grid-template-rows:repeat(9,1fr);align-content:start;font-size:var(--fs,30px)}
 body.board .list .item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;gap:2px 12px;padding:0 2px;border-bottom:1px solid var(--line);font-size:inherit}
 .item .name{font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.item .name .code{font-size:.72em;color:var(--muted);margin-right:.35em;font-variant-numeric:tabular-nums}
-.item .fn{font-size:.68em;font-weight:400;color:var(--muted);margin-left:.4em}
+/* ชื่อจริงเป็นส่วนเดียวที่ถูกตัด (…) เมื่อยาวเกิน ป้ายครูจะแสดงครบเสมอ */
+.item .name{display:flex;align-items:center;min-width:0}
+.item .name>*{flex:none}
+.item .name>.fn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.item .name .code{font-size:.8em;color:var(--muted);margin-right:.35em;font-variant-numeric:tabular-nums}
+.item .fn{font-size:.74em;font-weight:400;color:var(--muted);margin-left:.4em}
 .item .mins{font-family:inherit;font-variant-numeric:tabular-nums;font-weight:800;align-self:center}
 .item.over .mins{color:var(--over)}
 .item .gauge{grid-column:1/-1;height:max(5px,.2em);background:#e5e7eb;border-radius:99px;overflow:hidden}
@@ -32,16 +36,16 @@ body.board .list .item{display:grid;grid-template-columns:minmax(0,1fr) auto;ali
 .card.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
 .tmid{text-align:center;white-space:nowrap}
 .tmid .thead{line-height:1.1}
-.bname{font-size:22px;font-weight:700;color:var(--ink,#111827)}
-body.board .tmid .clock{font-size:36px;line-height:1.1}
+.bname{font-size:clamp(20px,1.5vw,40px);font-weight:700;color:var(--ink,#111827)}
+body.board .tmid .clock{font-size:clamp(32px,2.5vw,64px);line-height:1.1}
 .tside{min-width:0}
 .tside.right .tbar{justify-content:flex-end}
-.tbar{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.tbar{display:flex;flex-wrap:nowrap;gap:.35em;margin:0;font-size:var(--tfs,22px)}
 .tbar:empty{display:none}
-.tstat{background:#eef2ff;color:#1e3a8a;border-radius:999px;padding:2px 12px;font-size:17px;font-weight:600;white-space:nowrap}
-.tstat b{font-size:19px}.tstat small{color:#64748b;font-weight:500;font-size:18px}
+.tstat{background:#eef2ff;color:#1e3a8a;border-radius:999px;padding:.1em .6em;font-size:1em;font-weight:600;white-space:nowrap;flex:none}
+.tstat b{font-size:1.1em}.tstat small{color:#64748b;font-weight:500;font-size:18px}
 .tstat.zero{background:#f3f4f6;color:#9ca3af}
-.item .tch{font-size:.6em;font-weight:600;color:#4338ca;background:#eef2ff;border-radius:6px;padding:1px .35em;margin-left:.35em;vertical-align:middle}
+.item .tch{font-size:.68em;font-weight:600;color:#4338ca;background:#eef2ff;border-radius:6px;padding:1px .35em;margin-left:.35em;vertical-align:middle}
 @media (max-width:760px){body.board{overflow:auto}.wrap{height:auto}.grid2{grid-template-columns:1fr!important}.list{overflow:visible}}
 </style>
 </head>
@@ -88,11 +92,21 @@ body.board .tmid .clock{font-size:36px;line-height:1.1}
       <div class="mins">${m} นาที</div>
       <div class="gauge"><i style="width:${pct}%;background:${col}"></i></div></div>`;
   };
+  // ป้ายครูบนหัวจอ: ใหญ่ตามขนาดจอ และย่อเองจนอยู่บรรทัดเดียว
+  function fitHeader() {
+    document.querySelectorAll('.tside .tbar').forEach((bar) => {
+      let fs = Math.max(14, Math.round(window.innerWidth * 0.0125));
+      bar.style.setProperty('--tfs', fs + 'px');
+      const need = () => [...bar.children].reduce((w, c) => w + c.offsetWidth, 0) + fs * 0.35 * Math.max(0, bar.children.length - 1);
+      while (fs > 12 && need() > bar.clientWidth) bar.style.setProperty('--tfs', --fs + 'px');
+    });
+  }
   function sizeRows() {
+    fitHeader();
     document.querySelectorAll('.list').forEach((list) => {
       if (window.innerWidth <= 760) { list.style.removeProperty('--fs'); return; }
       const rowH = list.clientHeight / PER_PAGE;
-      list.style.setProperty('--fs', Math.max(14, Math.floor(rowH / 2.4)) + 'px');
+      list.style.setProperty('--fs', Math.max(14, Math.floor(rowH / 2.0)) + 'px');
     });
   }
   function draw(room) {
