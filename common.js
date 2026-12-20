@@ -156,5 +156,26 @@
     return new Date(ts).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' });
   }
 
-  window.KQR = { db, CFG, $, esc, init, logout, deviceId, watchPresence, minutesSince, splitRooms, fmtTime };
+  // ---------- สรุปครู: อยู่ในห้องตอนนี้ / โควตาทั้งหมด ----------
+  // roomRows = เด็กในห้องนี้ตอนนี้, quota = [{subject, teacher, total}]
+  function teacherStats(room, roomRows, quota) {
+    // สาขาที่ยังไม่มีข้อมูลครูเลย -> ไม่ต้องแสดงแถบครู (ไม่ขึ้น "ไม่ระบุครู")
+    if (!(quota || []).length && !roomRows.some((r) => (r.teacher || '').trim())) return [];
+    const map = {};
+    const get = (t) => (map[t] = map[t] || { teacher: t, now: 0, total: 0 });
+    (quota || []).forEach((q) => {
+      if ((CFG.SUBJECTS[q.subject] || {}).room === room) get(q.teacher).total += q.total;
+    });
+    roomRows.forEach((r) => get((r.teacher || '').trim() || 'ไม่ระบุครู').now++);
+    return Object.values(map)
+      .filter((x) => x.teacher !== 'ไม่ระบุครู' || x.now > 0)
+      .sort((a, b) => (a.teacher === 'ไม่ระบุครู') - (b.teacher === 'ไม่ระบุครู') || b.now - a.now || b.total - a.total);
+  }
+  function teacherBarHtml(stats) {
+    return stats.map((x) => `<span class="tstat${x.now ? '' : ' zero'}">${esc(x.teacher)} <b>${x.now}</b>` +
+      (x.total ? `<small>/${x.total}</small>` : '') + '</span>').join('');
+  }
+
+  window.KQR = { db, CFG, $, esc, init, logout, deviceId, watchPresence, minutesSince, splitRooms, fmtTime,
+                 teacherStats, teacherBarHtml };
 })();

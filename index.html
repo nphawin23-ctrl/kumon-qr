@@ -34,6 +34,13 @@
   .room { border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
   .room h3 { display: block; font-size: 19px; margin: 0 0 4px; }
   .room h3 b { font-size: 30px; color: var(--brand); }
+  .tbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
+  .tbar:empty { display: none; }
+  .tstat { background: #eef2ff; color: #1e3a8a; border-radius: 999px; padding: 3px 10px; font-size: 14px; font-weight: 600; }
+  .tstat b { font-size: 16px; }
+  .tstat small { color: #64748b; font-weight: 500; }
+  .tstat.zero { background: #f3f4f6; color: #9ca3af; }
+  .st .n .tch { font-size: 13px; font-weight: 600; color: #4338ca; background: #eef2ff; border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
   .st { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
   .st .n { font-size: 21px; font-weight: 700; }
   .st .n small { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 4px; }
@@ -67,6 +74,10 @@
     .st { grid-template-columns: minmax(0, 1fr) auto; padding: 7px 0; gap: 3px 6px; }
     .st .n { grid-column: 1 / -1; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .st .n .code { font-size: 13px; margin-right: 4px; }
+    .tbar { gap: 3px; }
+    .tstat { font-size: 11px; padding: 1px 6px; }
+    .tstat b { font-size: 13px; }
+    .st .n .tch { font-size: 10px; margin-left: 0; display: inline-block; margin-top: 2px; }
     .st .n .fn { display: block; margin-left: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
     .clock b { font-size: 22px; }
     .clock span { font-size: 11px; }
@@ -96,8 +107,8 @@
   <div id="hint" class="muted">แตะหน้าจอหนึ่งครั้งเพื่อเปิดเสียงตอนสแกน</div>
 
   <div class="rooms">
-    <div class="room"><h3>ห้องเลข <span class="hide-sm">(MATH)</span> · <b id="count-math">0</b> คน</h3><div id="list-math"></div></div>
-    <div class="room"><h3>ห้องภาษา <span class="hide-sm">(EFL + TRP)</span> · <b id="count-lang">0</b> คน</h3><div id="list-lang"></div></div>
+    <div class="room"><h3>ห้องเลข <span class="hide-sm">(MATH)</span> · <b id="count-math">0</b> คน</h3><div class="tbar" id="tbar-math"></div><div id="list-math"></div></div>
+    <div class="room"><h3>ห้องภาษา <span class="hide-sm">(EFL + TRP)</span> · <b id="count-lang">0</b> คน</h3><div class="tbar" id="tbar-lang"></div><div id="list-lang"></div></div>
   </div>
 </div>
 
@@ -164,7 +175,7 @@
     const name = r.nick_name || r.full_name || r.student_code || '';
     const title = !r.ok ? 'สแกนไม่ผ่าน' : r.direction === 'IN' ? 'เช็กอินแล้ว' : 'เช็กเอาต์แล้ว';
     const line = !r.ok ? r.message
-      : `${r.subject} · ${SUBJ[r.subject] || ''} · ${r.time || ''}${r.duration_min != null ? ` · เรียน ${r.duration_min} นาที` : ''}${r.over_limit ? ' · เกินเวลา' : ''}`;
+      : `${r.subject} · ${SUBJ[r.subject] || ''}${r.teacher ? ' · ' + r.teacher : ''} · ${r.time || ''}${r.duration_min != null ? ` · เรียน ${r.duration_min} นาที` : ''}${r.over_limit ? ' · เกินเวลา' : ''}`;
     const f = $('#flash');
     f.className = 'flash show ' + kind;
     f.innerHTML = `<div>${ICON[kind]}<div class="k">${title}</div>
@@ -257,20 +268,30 @@
   function renderRoom(room, list) {
     const rows = list.map((r) => ({ ...r, m: KQR.minutesSince(r.since) })).sort((a, b) => b.m - a.m);
     $('#count-' + room).textContent = rows.length;
+    $('#tbar-' + room).innerHTML = KQR.teacherBarHtml(KQR.teacherStats(room, rows, quota));
     $('#list-' + room).innerHTML = rows.length ? rows.map((r) => {
       const over = r.m >= r.over_limit_minutes;
       const pct = Math.min(100, (r.m / r.over_limit_minutes) * 100);
       return `<div class="st ${over ? 'over' : ''}">
-        <div class="n"><span class="code">${esc(r.student_code)}</span>${esc(r.nick_name || '-')} <span class="chip ${esc(r.subject)}">${esc(r.subject)}</span><span class="fn">${esc(r.full_name || '')}</span></div>
+        <div class="n"><span class="code">${esc(r.student_code)}</span>${esc(r.nick_name || '-')} <span class="chip ${esc(r.subject)}">${esc(r.subject)}</span><span class="fn">${esc(r.full_name || '')}</span>${r.teacher ? `<span class="tch">${esc(r.teacher)}</span>` : ''}</div>
         <div class="m">${r.m} นาที</div>
         <button class="danger" data-out="${esc(r.student_id)}" data-name="${esc(r.nick_name || r.full_name)}">ออก</button>
         <div class="gauge"><i style="width:${pct}%;background:${gaugeColor(r.m, r.over_limit_minutes)}"></i></div>
       </div>`;
     }).join('') : '<div class="empty">ไม่มีนักเรียน</div>';
   }
+  // โควตาครู (จำนวนเด็ก Active ที่ครูแต่ละคนดูแล) — โหลดใหม่ทุก 10 นาที
+  let quota = [], lastRows = [];
+  async function loadQuota() {
+    const { data, error } = await db.rpc('teacher_quota', { p_branch: branch.id });
+    if (!error) { quota = data || []; const rooms = KQR.splitRooms(lastRows); Object.keys(rooms).forEach((r) => renderRoom(r, rooms[r])); }
+  }
+  loadQuota(); setInterval(loadQuota, 600000);
+
   const board = KQR.watchPresence({
     branchId: branch.id,
     render(rows) {
+      lastRows = rows;
       const rooms = KQR.splitRooms(rows);
       Object.keys(rooms).forEach((room) => renderRoom(room, rooms[room]));
     },

@@ -28,6 +28,12 @@ body.board .list .item{display:grid;grid-template-columns:minmax(0,1fr) auto;ali
 .item.over .mins{color:var(--over)}
 .item .gauge{grid-column:1/-1;height:max(5px,.2em);background:#e5e7eb;border-radius:99px;overflow:hidden}
 .item .gauge i{display:block;height:100%;border-radius:99px}
+.tbar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
+.tbar:empty{display:none}
+.tstat{background:#eef2ff;color:#1e3a8a;border-radius:999px;padding:3px 14px;font-size:20px;font-weight:600}
+.tstat b{font-size:24px}.tstat small{color:#64748b;font-weight:500;font-size:18px}
+.tstat.zero{background:#f3f4f6;color:#9ca3af}
+.item .tch{font-size:.6em;font-weight:600;color:#4338ca;background:#eef2ff;border-radius:6px;padding:1px .35em;margin-left:.35em;vertical-align:middle}
 @media (max-width:760px){body.board{overflow:auto}.wrap{height:auto}.grid2{grid-template-columns:1fr!important}.list{overflow:visible}}
 </style>
 </head>
@@ -41,9 +47,9 @@ body.board .list .item{display:grid;grid-template-columns:minmax(0,1fr) auto;ali
     <div class="clock" id="clock"></div>
   </div>
   <div class="grid2">
-    <div class="card"><h3><span data-room-title="math"></span><span class="count" id="count-math">0 คน</span></h3>
+    <div class="card"><h3><span data-room-title="math"></span><span class="count" id="count-math">0 คน</span></h3><div class="tbar" id="tbar-math"></div>
       <div class="list" id="list-math"></div></div>
-    <div class="card"><h3><span data-room-title="lang"></span><span class="count" id="count-lang">0 คน</span></h3>
+    <div class="card"><h3><span data-room-title="lang"></span><span class="count" id="count-lang">0 คน</span></h3><div class="tbar" id="tbar-lang"></div>
       <div class="list" id="list-lang"></div></div>
   </div>
   <div class="muted" id="status" style="font-size:12px;margin-top:4px"></div>
@@ -63,12 +69,13 @@ body.board .list .item{display:grid;grid-template-columns:minmax(0,1fr) auto;ali
   // แสดง 9 คนต่อห้อง ถ้าเกินจะสลับหน้าอัตโนมัติทุก 8 วินาที (เรียงคนที่อยู่นานสุดก่อน)
   const PER_PAGE = 9, PAGE_MS = 8000;
   const data = { math: [], lang: [] }, page = { math: 0, lang: 0 };
+  let quota = [];
   const rowHtml = (r) => {
     const m = r.m, lim = r.over_limit_minutes, over = m >= lim;
     const pct = Math.min(100, (m / lim) * 100);
     const col = over ? 'var(--over)' : m >= lim - 10 ? '#f0a020' : '#16a34a';
     return `<div class="item ${over ? 'over' : ''}">
-      <div class="name"><span class="code">${esc(r.student_code)}</span>${esc(r.nick_name || '-')} <span class="chip ${esc(r.subject)}">${esc(r.subject)}</span><span class="fn">${esc(r.full_name || '')}</span></div>
+      <div class="name"><span class="code">${esc(r.student_code)}</span>${esc(r.nick_name || '-')} <span class="chip ${esc(r.subject)}">${esc(r.subject)}</span><span class="fn">${esc(r.full_name || '')}</span>${r.teacher ? `<span class="tch">${esc(r.teacher)}</span>` : ''}</div>
       <div class="mins">${m} นาที</div>
       <div class="gauge"><i style="width:${pct}%;background:${col}"></i></div></div>`;
   };
@@ -93,17 +100,29 @@ body.board .list .item{display:grid;grid-template-columns:minmax(0,1fr) auto;ali
     const rooms = KQR.splitRooms(rows);
     Object.keys(rooms).forEach((room) => {
       data[room] = rooms[room].map((r) => ({ ...r, m: KQR.minutesSince(r.since) })).sort((a, b) => b.m - a.m);
+      $('#tbar-' + room).innerHTML = KQR.teacherBarHtml(KQR.teacherStats(room, data[room], quota));
       draw(room);
     });
     sizeRows();
     $('#status').textContent = 'อัปเดตล่าสุด ' + new Date().toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok' });
   }
-  const onError = (err) => { $('#status').textContent = 'เชื่อมต่อไม่ได้: ' + err.message; };
+  // แสดงข้อผิดพลาดตัวใหญ่กลางจอ (ทีวีมองเห็นชัด)
+  function showError(text) {
+    ['math', 'lang'].forEach((room) => ($('#list-' + room).innerHTML =
+      `<div class="empty" style="color:var(--over);font-size:24px;font-weight:700;grid-row:1/-1">${esc(text)}</div>`));
+    $('#status').textContent = text;
+  }
+  const onError = (err) => {
+    const m = String(err && err.message || err);
+    if (/board_presence|function|schema cache/i.test(m) && /not find|does not exist|schema cache/i.test(m))
+      return showError('ยังไม่ได้รันไฟล์ board_link.sql ใน Supabase (SQL Editor)');
+    showError('เชื่อมต่อไม่ได้: ' + m);
+  };
 
   // โหมดทีวี: เปิดด้วยลิงก์ board.html?key=... ไม่ต้องล็อกอิน (เครื่องจะจำลิงก์ไว้)
   const urlKey = new URLSearchParams(location.search).get('key');
   if (urlKey) localStorage.setItem('kqr.boardKey', urlKey);
-  const key = urlKey || localStorage.getItem('kqr.boardKey');
+  const key = (urlKey || localStorage.getItem('kqr.boardKey') || '').trim();
 
   if (key) {
     let rows = [];
@@ -112,13 +131,13 @@ body.board .list .item{display:grid;grid-template-columns:minmax(0,1fr) auto;ali
       if (error) {
         if (/ลิงก์บอร์ด/.test(error.message)) {
           localStorage.removeItem('kqr.boardKey');
-          $('#status').textContent = 'ลิงก์บอร์ดนี้ถูกยกเลิกแล้ว กรุณาขอลิงก์ใหม่จากหน้าผู้ดูแล';
-          return;
+          return showError('ลิงก์บอร์ดนี้ไม่ถูกต้องหรือถูกยกเลิกแล้ว กรุณาขอลิงก์ใหม่จากหน้าผู้ดูแล');
         }
         return onError(error);
       }
       document.querySelectorAll('[data-branch-sub]').forEach((el) => (el.textContent = res.branch_name));
       rows = res.rows || [];
+      quota = res.quota || [];
       renderAll(rows);
     }
     refresh();
@@ -127,7 +146,13 @@ body.board .list .item{display:grid;grid-template-columns:minmax(0,1fr) auto;ali
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   } else {
     const branch = await KQR.init();
-    KQR.watchPresence({ branchId: branch.id, render: renderAll, onError });
+    let last = [];
+    const loadQuota = async () => {
+      const { data: q, error } = await KQR.db.rpc('teacher_quota', { p_branch: branch.id });
+      if (!error) { quota = q || []; renderAll(last); }
+    };
+    loadQuota(); setInterval(loadQuota, 600000);
+    KQR.watchPresence({ branchId: branch.id, render: (r) => renderAll((last = r)), onError });
   }
 })();
 </script>
