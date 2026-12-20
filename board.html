@@ -29,10 +29,17 @@ body.board .list .item{display:grid;grid-template-columns:minmax(0,1fr) auto;ali
 .item.over .mins{color:var(--over)}
 .item .gauge{grid-column:1/-1;height:max(5px,.2em);background:#e5e7eb;border-radius:99px;overflow:hidden}
 .item .gauge i{display:block;height:100%;border-radius:99px}
-.tbar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
+.card.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
+.tmid{text-align:center;white-space:nowrap}
+.tmid .thead{line-height:1.1}
+.bname{font-size:22px;font-weight:700;color:var(--ink,#111827)}
+body.board .tmid .clock{font-size:36px;line-height:1.1}
+.tside{min-width:0}
+.tside.right .tbar{justify-content:flex-end}
+.tbar{display:flex;flex-wrap:wrap;gap:6px;margin:0}
 .tbar:empty{display:none}
-.tstat{background:#eef2ff;color:#1e3a8a;border-radius:999px;padding:3px 14px;font-size:20px;font-weight:600}
-.tstat b{font-size:24px}.tstat small{color:#64748b;font-weight:500;font-size:18px}
+.tstat{background:#eef2ff;color:#1e3a8a;border-radius:999px;padding:2px 12px;font-size:17px;font-weight:600;white-space:nowrap}
+.tstat b{font-size:19px}.tstat small{color:#64748b;font-weight:500;font-size:18px}
 .tstat.zero{background:#f3f4f6;color:#9ca3af}
 .item .tch{font-size:.6em;font-weight:600;color:#4338ca;background:#eef2ff;border-radius:6px;padding:1px .35em;margin-left:.35em;vertical-align:middle}
 @media (max-width:760px){body.board{overflow:auto}.wrap{height:auto}.grid2{grid-template-columns:1fr!important}.list{overflow:visible}}
@@ -41,16 +48,17 @@ body.board .list .item{display:grid;grid-template-columns:minmax(0,1fr) auto;ali
 <body class="board">
 <div class="wrap">
   <div class="card top">
-    <div>
-      <h1 data-branch-name>Kumon</h1>
-      <span class="bsub" data-branch-sub></span>
+    <div class="tside left"><div class="tbar" id="tbar-math"></div></div>
+    <div class="tmid">
+      <div class="thead"><span class="bname" data-branch-sub></span></div>
+      <div class="clock" id="clock"></div>
     </div>
-    <div class="clock" id="clock"></div>
+    <div class="tside right"><div class="tbar" id="tbar-lang"></div></div>
   </div>
   <div class="grid2">
-    <div class="card"><h3><span data-room-title="math"></span><span class="count" id="count-math">0 คน</span></h3><div class="tbar" id="tbar-math"></div>
+    <div class="card"><h3><span data-room-title="math"></span><span class="count" id="count-math">0 คน</span></h3>
       <div class="list" id="list-math"></div></div>
-    <div class="card"><h3><span data-room-title="lang"></span><span class="count" id="count-lang">0 คน</span></h3><div class="tbar" id="tbar-lang"></div>
+    <div class="card"><h3><span data-room-title="lang"></span><span class="count" id="count-lang">0 คน</span></h3>
       <div class="list" id="list-lang"></div></div>
   </div>
   <div class="muted" id="status" style="font-size:12px;margin-top:4px"></div>
